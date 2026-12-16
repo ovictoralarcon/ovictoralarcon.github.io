@@ -1,1 +1,299 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171717">
+<title>Meu Tempo</title>
+<style>
+:root{color-scheme:dark;--bg:#111;--panel:#1d1d1d;--line:#353535;--muted:#aaa;--text:#f4f4f4;--accent:#d8e6b5;--danger:#f0a6a6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,sans-serif;min-height:100vh}
+main{max-width:560px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+h1{font-size:18px;letter-spacing:.12em;margin:0}
+.status{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:6px 10px}
+.timer{text-align:center;padding:18px 0 24px}
+#clock{font-size:clamp(42px,13vw,66px);font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.05em}
+.sub{font-size:12px;color:var(--muted);margin-top:4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+label,.eyebrow{font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+select,input,button{font:inherit}
+select,input{width:100%;margin-top:9px;padding:13px;border-radius:10px;background:#292929;color:var(--text);border:1px solid #444}
+button{border:0;border-radius:12px;padding:15px 16px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}
+.primary{background:var(--accent);color:#171717;width:100%}
+.secondary{background:#303030;color:var(--text);border:1px solid #494949}
+.danger{background:#382323;color:var(--danger);border:1px solid #633b3b}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.notice{display:none;background:#332c1c;border:1px solid #66552b;color:#f0d99a;padding:13px;border-radius:12px;font-size:13px;line-height:1.4;margin:12px 0}
+.notice.show{display:block}
+.summary{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.summary:last-child{border:0}
+.big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin:25px 0 8px}
+.section-head h2{font-size:15px;margin:0}
+.small{font-size:12px;color:var(--muted)}
+.entry{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+.entry:last-child{border:0}
+.entry strong{display:block;font-size:14px}
+.entry span{font-size:12px;color:var(--muted)}
+.entry time{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tools button{font-size:13px;padding:12px}
+footer{font-size:11px;color:var(--muted);line-height:1.5;margin-top:24px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#eee;color:#111;padding:10px 15px;border-radius:99px;font-size:13px;display:none;max-width:90%;z-index:10}
+@media print{
+ @page{size:58mm auto;margin:2mm}
+ body{background:#fff;color:#000;font:10px monospace}
+ main{max-width:none;padding:0}
+ header,.timer,.panel,.notice,.section-head,.tools,footer,.no-print{display:none!important}
+ #printReport{display:block!important}
+}
+#printReport{display:none}
+@media print{#reportPreview{display:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>MEU TEMPO</h1><span class="status" id="status">Em repouso</span></header>
 
+<section class="timer">
+ <div id="clock">00:00:00</div>
+ <div class="sub" id="clockCaption">Tempo da sessão atual</div>
+</section>
+
+<div class="notice" id="interruption">O aplicativo saiu de primeiro plano. A contagem foi interrompida. Retome quando estiver pronto.</div>
+
+<section class="panel">
+ <label for="activity">Atividade</label>
+ <select id="activity">
+  <option>Ateliê</option><option>Pastoral</option><option>Administração</option>
+  <option>Estudos</option><option>Doméstica</option><option>Outros</option>
+ </select>
+ <button class="primary" id="start" style="margin-top:14px">INICIAR TRABALHO</button>
+ <div class="buttons">
+  <button class="secondary" id="resume" disabled>RETOMAR</button>
+  <button class="danger" id="finish" disabled>ENCERRAR</button>
+ </div>
+ <div class="small" id="sessionInfo" style="margin-top:12px">Nenhuma sessão em andamento.</div>
+</section>
+
+<section class="panel">
+ <div class="eyebrow">Resumo de hoje</div>
+ <div class="summary"><span>Tempo contabilizado</span><strong class="big" id="todayTotal">00:00</strong></div>
+ <div class="summary"><span>Intervalos / interrupções</span><strong id="breakCount">0</strong></div>
+</section>
+
+<div class="section-head"><h2>Registros de hoje</h2><span class="small" id="dateLabel"></span></div>
+<section class="panel" id="entries"><div class="small">Nenhum registro hoje.</div></section>
+
+<div class="section-head"><h2>Relatórios cumulativos</h2></div>
+<section class="panel no-print">
+ <label for="period">Período do relatório</label>
+ <select id="period"><option value="day">Dia</option><option value="week">Semana</option><option value="month">Mês</option></select>
+ <label for="reportDate" style="display:block;margin-top:12px">Data de referência</label>
+ <input id="reportDate" type="date" style="color-scheme:dark">
+ <div class="small" id="periodLabel" style="margin-top:9px">Relatório do dia</div>
+ <div class="tools" style="margin-top:14px">
+  <button class="primary" id="copy">COPIAR TEXTO</button>
+  <button class="secondary" id="txt">BAIXAR TXT</button>
+  <button class="secondary" id="print">VISUALIZAR / IMPRIMIR</button>
+  <button class="secondary" id="csv">EXPORTAR CSV</button>
+ </div>
+</section>
+<section class="panel no-print" id="reportPreview"><pre id="reportText" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:12px/1.5 ui-monospace,monospace"></pre></section>
+<div class="tools no-print"><button class="danger" id="clear" style="grid-column:1/-1">APAGAR DADOS</button></div>
+
+<footer>
+Os dados ficam armazenados neste navegador, neste aparelho. Se limpar os dados do navegador ou desinstalar/limpar o app, poderá perdê-los. Exporte uma cópia periodicamente.
+<br><br>
+Durante uma sessão, o aplicativo solicita que o Android mantenha a tela acesa (Wake Lock). Ao sair do aplicativo, a sessão é pausada e a solicitação é liberada. O recurso depende do suporte do navegador e pode ser recusado pelo sistema ou pela economia de bateria.
+</footer>
+
+<section id="printReport"></section>
+</main>
+<div id="toast"></div>
+<script>
+(() => {
+ const KEY='meu-tempo-v1';
+ const $=id=>document.getElementById(id);
+ const now=()=>Date.now();
+ const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+ const dateFmt=ts=>new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ const dateLong=key=>{const [y,m,d]=key.split('-');return `${d}/${m}/${y}`};
+ let data=load();
+ let ticker=null;
+ let wakeLock=null;
+
+ async function acquireWakeLock(){
+  if(!data.active || !data.active.runningSince) return;
+  if(!("wakeLock" in navigator)){toast("Este navegador nao oferece bloqueio de tela ativa. Ajuste o tempo de tela nas configuracoes do Android.");return}
+  try{
+   if(wakeLock && !wakeLock.released) return;
+   wakeLock=await navigator.wakeLock.request("screen");
+   wakeLock.addEventListener("release",()=>{wakeLock=null});
+  }catch(err){
+   wakeLock=null;
+   toast("Nao consegui manter a tela acesa. Verifique o navegador e a economia de bateria.");
+  }
+ }
+ async function releaseWakeLock(){
+  const lock=wakeLock;wakeLock=null;
+  if(lock){try{await lock.release()}catch(err){}}
+ }
+
+ function load(){try{return JSON.parse(localStorage.getItem(KEY))||{records:[],active:null}}catch(e){return {records:[],active:null}}}
+ function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+ function duration(ms){let s=Math.max(0,Math.floor(ms/1000));const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);const sec=s%60;return [h,m,sec].map(n=>String(n).padStart(2,'0')).join(':')}
+ function shortDuration(ms){let mins=Math.floor(Math.max(0,ms)/60000);return `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`}
+ function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200)}
+ function currentElapsed(a){return (a.totalMs||0)+(a.runningSince?Math.max(0,now()-a.runningSince):0)}
+ function pauseActive(reason){
+  const a=data.active;if(!a||!a.runningSince)return;
+  const t=now();a.totalMs=(a.totalMs||0)+Math.max(0,t-a.runningSince);a.runningSince=null;
+  a.breaks=(a.breaks||0)+1;a.lastPause=t;a.lastReason=reason;
+  save();render();
+  releaseWakeLock();
+ }
+ function startNew(){
+  if(data.active){toast('Encerre ou retome a sessão atual primeiro.');return}
+  data.active={id:String(now()),activity:$('activity').value,date:todayKey(),startedAt:now(),runningSince:now(),totalMs:0,breaks:0,segments:[],lastPause:null};
+  save();render();startTicker();acquireWakeLock();
+ }
+ function resume(){
+  const a=data.active;if(!a||a.runningSince)return;
+  a.runningSince=now();a.lastPause=null;save();render();startTicker();acquireWakeLock();
+ }
+ function finish(){
+  const a=data.active;if(!a)return;
+  if(a.runningSince){const t=now();a.totalMs=(a.totalMs||0)+(t-a.runningSince);a.runningSince=null}
+  a.endedAt=now();a.totalMs=Math.max(0,a.totalMs||0);
+  data.records.push({...a});data.active=null;save();stopTicker();releaseWakeLock();render();toast('Sessão encerrada e salva.');
+ }
+ function startTicker(){stopTicker();ticker=setInterval(renderClock,500)}
+ function stopTicker(){if(ticker){clearInterval(ticker);ticker=null}}
+ function renderClock(){
+  const a=data.active;
+  $('clock').textContent=a?duration(currentElapsed(a)):'00:00:00';
+  $('clockCaption').textContent=a?(a.runningSince?'Tempo contabilizado nesta sessão':'Sessão pausada'):'Tempo da sessão atual';
+ }
+ function render(){
+  const a=data.active;
+  $('status').textContent=!a?'Em repouso':a.runningSince?'Contando':'Pausado';
+  $('start').disabled=!!a;
+  $('activity').disabled=!!a;
+  $('resume').disabled=!a||!!a.runningSince;
+  $('finish').disabled=!a;
+  $('interruption').classList.toggle('show',!!a&&!a.runningSince&&a.breaks>0);
+  $('sessionInfo').textContent=a?`${a.activity} · Início ${dateFmt(a.startedAt)} · ${a.breaks} interrupção(ões)`:'Nenhuma sessão em andamento.';
+  $('dateLabel').textContent=dateLong(todayKey());
+  const today=todayKey();
+  const recs=data.records.filter(r=>r.date===today);
+  let total=recs.reduce((s,r)=>s+(r.totalMs||0),0);
+  if(a&&a.date===today)total+=currentElapsed(a);
+  $('todayTotal').textContent=shortDuration(total);
+  $('breakCount').textContent=recs.reduce((s,r)=>s+(r.breaks||0),0)+(a&&a.date===today?(a.breaks||0):0);
+  const list=[];
+  recs.slice().reverse().forEach(r=>list.push(`<div class="entry"><div><strong>${esc(r.activity)}</strong><span>${dateFmt(r.startedAt)}–${dateFmt(r.endedAt)} · ${r.breaks||0} interrupção(ões)</span></div><time>${shortDuration(r.totalMs)}</time></div>`));
+  if(a&&a.date===today)list.unshift(`<div class="entry"><div><strong>${esc(a.activity)} · ${a.runningSince?'em andamento':'pausado'}</strong><span>${dateFmt(a.startedAt)} · ${a.breaks||0} interrupção(ões)</span></div><time>${shortDuration(currentElapsed(a))}</time></div>`);
+  $('entries').innerHTML=list.join('')||'<div class="small">Nenhum registro hoje.</div>';
+  renderClock();
+  buildPrint();
+ }
+ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function allRecords(){const arr=data.records.slice();if(data.active)arr.push({...data.active,totalMs:currentElapsed(data.active),endedAt:data.active.endedAt||null});return arr}
+ function dateKey(ts){const d=new Date(ts);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+ function periodBounds(kind){
+  const chosen=$('reportDate').value||todayKey();
+  const [yy,mm,dd]=chosen.split('-').map(Number);
+  const d=new Date(yy,mm-1,dd);d.setHours(0,0,0,0);
+  if(kind==='day')return {start:d.getTime(),end:new Date(yy,mm-1,dd+1).getTime(),label:`DIA ${dateLong(chosen)}`};
+  if(kind==='week'){
+   const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);
+   const start=d.getTime();const end=start+7*86400000;
+   const last=new Date(end-1);return {start,end,label:`SEMANA ${dateLong(dateKey(start))} A ${dateLong(dateKey(last.getTime()))}`};
+  }
+  d.setDate(1);const start=d.getTime();const next=new Date(d);next.setMonth(next.getMonth()+1);
+  return {start,end:next.getTime(),label:`MES ${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`};
+ }
+ function reportRecords(){
+  const {start,end}=periodBounds($('period').value);
+  return allRecords().filter(r=>r.startedAt>=start&&r.startedAt<end).sort((a,b)=>a.startedAt-b.startedAt);
+ }
+ function fitLine(left,right){
+  left=String(left);right=String(right);
+  const spaces=Math.max(1,25-left.length-right.length);
+  return (left+' '.repeat(spaces)+right).slice(0,25);
+ }
+ function makeReport(){
+  const kind=$('period').value,bounds=periodBounds(kind),recs=reportRecords();
+  const totals={};let grand=0;
+  recs.forEach(r=>{const ms=r.totalMs||0;totals[r.activity]=(totals[r.activity]||0)+ms;grand+=ms});
+  const lines=['MEU TEMPO',bounds.label,'========================='];
+  if(!recs.length)lines.push('SEM REGISTROS NO PERIODO');
+  else {
+   let lastDate='';
+   recs.forEach(r=>{
+    const key=r.date||dateKey(r.startedAt);
+    if(kind!=='day'&&key!==lastDate){if(lastDate)lines.push('-------------------------');lines.push(dateLong(key));lastDate=key}
+    lines.push(String(r.activity).toUpperCase().slice(0,25));
+    const endText=r.endedAt?dateFmt(r.endedAt):(r.runningSince?'RODANDO':'PAUSADO');
+    lines.push(`${dateFmt(r.startedAt)}-${endText}`);
+    lines.push(`TEMPO ${shortDuration(r.totalMs)}`);
+    if(r.breaks)lines.push(`PAUSAS ${r.breaks}`);
+   });
+  }
+  lines.push('=========================','TOTAIS POR ATIVIDADE');
+  Object.entries(totals).sort((a,b)=>b[1]-a[1]).forEach(([name,ms])=>lines.push(fitLine(name.toUpperCase().slice(0,16),shortDuration(ms))));
+  lines.push('-------------------------',fitLine('TOTAL GERAL',shortDuration(grand)),'=========================');
+  return {text:lines.join('\n'),records:recs,bounds,grand,totals};
+ }
+ function buildPrint(){
+  const report=makeReport();
+  $('periodLabel').textContent=report.bounds.label;
+  $('reportText').textContent=report.text;
+  $('printReport').innerHTML='<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0">'+esc(report.text)+'</pre>';
+  return report;
+ }
+ function download(name,content,type){
+  const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ $('start').addEventListener('click',startNew);
+ $('resume').addEventListener('click',resume);
+ $('finish').addEventListener('click',finish);
+ $('period').addEventListener('change',buildPrint);
+ $('reportDate').addEventListener('change',buildPrint);
+ $('reportDate').value=todayKey();
+ $('copy').addEventListener('click',async()=>{
+  const text=buildPrint().text;
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text)}else{throw new Error('clipboard indisponivel')}toast('Relatorio copiado. Cole no aplicativo da impressora.')}catch(e){
+   const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.focus();area.select();
+   let ok=false;try{ok=document.execCommand('copy')}catch(_){}area.remove();
+   if(ok)toast('Relatorio copiado. Cole no aplicativo da impressora.');else toast('Nao foi possivel copiar automaticamente. Use Baixar TXT.');
+  }
+ });
+ $('print').addEventListener('click',()=>{buildPrint();window.print()});
+ $('txt').addEventListener('click',()=>{const r=buildPrint();download(`meu-tempo-${$('period').value}-${todayKey()}.txt`,r.text+'\n','text/plain;charset=utf-8')});
+ $('csv').addEventListener('click',()=>{
+  const rows=[['atividade','data','inicio','fim','tempo_minutos','interrupcoes']];
+  reportRecords().forEach(r=>rows.push([r.activity,r.date,dateFmt(r.startedAt),r.endedAt?dateFmt(r.endedAt):'',Math.floor((r.totalMs||0)/60000),r.breaks||0]));
+  const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+  download(`meu-tempo-${$('period').value}-${todayKey()}.csv`,'\ufeff'+csv,'text/csv;charset=utf-8');
+ });
+ $('clear').addEventListener('click',()=>{
+  if(confirm('Apagar todos os registros e a sessão atual? Esta ação não pode ser desfeita.')){data={records:[],active:null};save();stopTicker();render();toast('Dados apagados.')}
+ });
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){pauseActive('app_oculto');stopTicker()}
+  else{render();if(data.active&&data.active.runningSince)startTicker()}
+ });
+ window.addEventListener('pagehide',()=>{pauseActive('pagina_fechada');stopTicker();releaseWakeLock()});
+ // Uma sessão que ficou marcada como ativa após encerramento inesperado nunca continua contando ao reabrir.
+ if(data.active&&data.active.runningSince){pauseActive('retorno_apos_fechamento')}
+ render();
+ if(data.active&&!data.active.runningSince)toast('Sessão pausada. Toque em Retomar para continuar.');
+})();
+</script>
+</body>
+</html>
